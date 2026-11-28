@@ -1,0 +1,9 @@
+{
+  "name": "cloutlabs-outreach-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drop-in client, Express routes and webhook receiver that connect klout-server (MERN, plain JavaScript) to the CloutLabs Outreach Engine.",
+  "main": "index.js",
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" }
+}
