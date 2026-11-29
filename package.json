@@ -10,6 +10,8 @@
   },
   "scripts": {
     "dev": "node scripts/dev-engine.mjs",
+    "start": "npm run start --workspace=@ijobs/engine",
+    "start:worker": "npm run start:worker --workspace=@ijobs/engine",
     "build": "npm run build --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "db:test": "npm --prefix db/tests install && npm --prefix db/tests test",

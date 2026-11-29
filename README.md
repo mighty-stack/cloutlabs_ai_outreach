@@ -24,6 +24,10 @@ npm run dev
 Then open **http://localhost:3000/v1/console/**. Staff sign in with an email code (printed in the terminal while running locally).
 See `docs/LOCAL_DEV.md`.
 
+## Platform start commands
+From the repository root, `npm start` starts the API and `npm run start:worker` starts the background worker.
+Build first with `npm run build`; configure PostgreSQL and Redis for both processes and run migrations before starting them.
+
 There is no standalone creator-facing website in this repository; creators use the CloutLabs app through `klout-server`.
 The optional staff console is served by the engine API at `/v1/console/`.
 
