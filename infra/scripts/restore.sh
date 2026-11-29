@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Restores a backup from R2 into a NEW database, so the live one is untouched until you switch.
 #   infra/scripts/restore.sh                       # list backups
-#   infra/scripts/restore.sh daily/ijobs-2026-11-19T0217Z.dump ijobs_restore
+#   infra/scripts/restore.sh daily/cloutlabs-2026-11-19T0217Z.dump cloutlabs_restore
 # Then check it, and if it is right: stop api/worker, rename databases, start again (see infra/README.md).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REMOTE="${BACKUP_REMOTE:-r2-crypt:ijobs-backups}"
+REMOTE="${BACKUP_REMOTE:-r2-crypt:cloutlabs-backups}"
 cd "$ROOT"
 
 if [ $# -lt 1 ]; then

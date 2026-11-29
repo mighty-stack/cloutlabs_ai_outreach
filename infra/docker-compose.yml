@@ -6,7 +6,7 @@
 name: ijobs
 
 x-engine: &engine
-  image: ${ENGINE_IMAGE:-ghcr.io/your-org/ijobs-engine:latest}
+  image: ${ENGINE_IMAGE:-ghcr.io/mighty-stack/cloutlabs_ai_outreach/engine:latest}
   restart: unless-stopped
   env_file: .env
   depends_on:
@@ -74,7 +74,7 @@ services:
 
   # Runs once per deploy, as the table owner, then exits.
   migrate:
-    image: ${ENGINE_IMAGE:-ghcr.io/your-org/ijobs-engine:latest}
+    image: ${ENGINE_IMAGE:-ghcr.io/mighty-stack/cloutlabs_ai_outreach/engine:latest}
     env_file: .env
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/ijobs

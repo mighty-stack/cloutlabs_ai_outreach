@@ -107,7 +107,7 @@ const env = {
   DATABASE_URL: `postgres://ijobs_app:app-dev-password@127.0.0.1:${PG_PORT}/cloutlabs`,
   DATABASE_ADMIN_URL: adminUrl,
   REDIS_URL: `redis://127.0.0.1:${REDIS_PORT}/0`,
-  PUBLIC_APP_URL: 'http://localhost:3001', PUBLIC_API_URL: 'http://localhost:3000',
+  PUBLIC_APP_URL: 'https://www.cloutlabs.name.ng', PUBLIC_API_URL: 'http://localhost:3000',
   MAIL_DRIVER: 'console', SMS_DRIVER: 'none', PAGA_DRIVER: 'off',
   STORAGE_DRIVER: 'local', STORAGE_DIR: join(OUT, 'storage'),
   INGEST_ENABLED: 'false', IJOBS_SITE_SLUG: 'cloutlabs',

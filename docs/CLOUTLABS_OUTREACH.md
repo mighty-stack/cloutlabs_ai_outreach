@@ -56,7 +56,6 @@ Verified here (offline, no Postgres/Redis/Nest packages available):
 
 ## Known gaps and decisions for you
 - `api/openapi.yaml` was not updated for the outreach endpoints (see `docs/CLOUTLABS_API.md`). The console has no creator-facing screens: creators use the CloutLabs app (Steeze), which calls klout-server.
-- The i-jobs website (`apps/web`) was removed. After pulling this version, run `npm install` once and commit `package-lock.json` if it changes (the lock file was pruned by hand, so npm may tidy it).
 - Brand discovery is import-based. Scraping sources (for example Apify) must respect each site's terms and local law; imported addresses should be ones businesses published for contact.
 - Provider bounces from Resend and Brevo are not read by the engine directly. Forward them (a small worker or your automation) to `POST /v1/hooks/outreach/delivery` signed with `OUTREACH_DELIVERY_SECRET` (`x-outreach-signature: sha256=<hex HMAC of the raw body>`).
 - AI model names and free limits come from the i-jobs seed (`db/seeds/0001_reference_data.sql`) and can change; the pitch task reuses the `app_paragraph` budget and reply sorting reuses `reply_sort`. Check Groq's current limits.

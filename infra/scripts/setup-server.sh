@@ -6,7 +6,7 @@ set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then exec sudo -E bash "$0" "$@"; fi
 DEPLOY_USER="${DEPLOY_USER:-${SUDO_USER:-ubuntu}}"
-APP_DIR="${APP_DIR:-/opt/ijobs}"
+APP_DIR="${APP_DIR:-/opt/cloutlabs}"
 
 echo "==> System updates"
 export DEBIAN_FRONTEND=noninteractive
@@ -70,9 +70,9 @@ systemctl restart docker
 echo "==> App folder"
 mkdir -p "$APP_DIR"
 chown -R "$DEPLOY_USER":"$DEPLOY_USER" "$APP_DIR"
-touch /var/log/ijobs-backup.log && chown "$DEPLOY_USER" /var/log/ijobs-backup.log
-cat >/etc/logrotate.d/ijobs <<'EOF'
-/var/log/ijobs-backup.log {
+touch /var/log/cloutlabs-backup.log && chown "$DEPLOY_USER" /var/log/cloutlabs-backup.log
+cat >/etc/logrotate.d/cloutlabs <<'EOF'
+/var/log/cloutlabs-backup.log {
   weekly
   rotate 8
   compress
@@ -87,4 +87,4 @@ echo "  1. Copy the infra/ folder to $APP_DIR/infra"
 echo "  2. cp $APP_DIR/infra/.env.example $APP_DIR/infra/.env and fill it in"
 echo "  3. rclone config   (remote 'r2', then a 'crypt' remote 'r2-crypt' over it)"
 echo "  4. docker compose -f $APP_DIR/infra/docker-compose.yml --env-file $APP_DIR/infra/.env up -d"
-echo "  5. crontab -e  →  17 2 * * * $APP_DIR/infra/scripts/backup.sh >> /var/log/ijobs-backup.log 2>&1"
+echo "  5. crontab -e  →  17 2 * * * $APP_DIR/infra/scripts/backup.sh >> /var/log/cloutlabs-backup.log 2>&1"

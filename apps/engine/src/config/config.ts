@@ -10,7 +10,7 @@ const schema = z
     PORT: z.coerce.number().int().positive().default(3000),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     TRUST_PROXY: bool.default(true),
-    CORS_ORIGINS: z.string().default('http://localhost:3001'),
+    CORS_ORIGINS: z.string().default('https://www.cloutlabs.name.ng'),
 
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     DATABASE_ADMIN_URL: z.string().optional(),
@@ -25,7 +25,7 @@ const schema = z
     REFRESH_TOKEN_DAYS: z.coerce.number().int().positive().default(30),
 
     IJOBS_SITE_SLUG: z.string().default('ijobs'),
-    PUBLIC_APP_URL: z.string().default('http://localhost:3001'),
+    PUBLIC_APP_URL: z.string().default('https://www.cloutlabs.name.ng'),
 
     MAIL_DRIVER: z.enum(['ses', 'console']).default('console'),
     MAIL_FROM_ACCOUNT: z.string().default('i-jobs <no-reply@mail.ijobs.example>'),

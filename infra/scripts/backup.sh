@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Nightly database backup to Cloudflare R2 (free up to 10 GB).
-# Install with: crontab -e  →  17 2 * * * /opt/ijobs/infra/scripts/backup.sh >> /var/log/ijobs-backup.log 2>&1
+# Install with: crontab -e  →  17 2 * * * /opt/cloutlabs/infra/scripts/backup.sh >> /var/log/cloutlabs-backup.log 2>&1
 #
 # Needs rclone with a remote called "r2" (setup-server.sh installs rclone; see infra/README.md),
 # ideally wrapped in an rclone "crypt" remote so backups are encrypted before they leave the server.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REMOTE="${BACKUP_REMOTE:-r2-crypt:ijobs-backups}"
+REMOTE="${BACKUP_REMOTE:-r2-crypt:cloutlabs-backups}"
 KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 STAMP="$(date -u +%Y-%m-%dT%H%MZ)"
-NAME="ijobs-${STAMP}.dump"
+NAME="cloutlabs-${STAMP}.dump"
 
 cd "$ROOT"
 echo "[$(date -u +%FT%TZ)] backup start → ${REMOTE}/${NAME}"

@@ -24,6 +24,9 @@ npm run dev
 Then open **http://localhost:3000/v1/console/**. Staff sign in with an email code (printed in the terminal while running locally).
 See `docs/LOCAL_DEV.md`.
 
+There is no standalone creator-facing website in this repository; creators use the CloutLabs app through `klout-server`.
+The optional staff console is served by the engine API at `/v1/console/`.
+
 Everything outreach-related is off until `OUTREACH_ENABLED=true`, and the kill switch starts ON.
 
 ## Where this came from
