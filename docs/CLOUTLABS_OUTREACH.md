@@ -40,8 +40,11 @@ Not built yet: replying to brands from inside the app (`reply_to_brand`, `approv
 9. **Import brands** (`POST /v1/outreach/brands/import`, up to 500 per call): each address is checked for syntax and a mail server (MX) and flagged `email_verified`; only verified addresses are ever planned. Use only addresses the business published for contact, and record the source in `source_url`.
 10. **Go live carefully**: finish `docs/outreach-pack/06_COMPLIANCE_CHECKLIST.md`; set `OUTREACH_ENABLED=true`; keep the kill switch ON; create a few test creators (with consent) and a few brands you control; flip the kill switch OFF (`PUT /v1/admin/outreach/settings`); read and approve the first emails in `GET /v1/admin/outreach/queue`; watch `GET /v1/admin/outreach/stats`.
 
-## Staff tools (`/v1/admin/outreach/...`, staff sign-in)
-`GET queue?status=needs_review|held|failed|bounced`, `POST batches/:id/approve` (optionally with edited `subject`/`body`), `POST batches/:id/reject`, `GET replies?label=other`, `GET settings`, `PUT settings` (admin only), `GET stats`. A web page for the queue is not built; use these endpoints (or the OpenAPI-style examples in `docs/CLOUTLABS_API.md`).
+## Staff console
+Open `https://engine.cloutlabs.name.ng/v1/console/` (locally `http://localhost:3000/v1/console/`) and sign in with your staff email. Pages: Dashboard (today's sends against the warm-up cap, providers, kill switch state), Review queue (read, edit, approve or reject the first emails), Replies (including the ones the AI could not label), Creators, Brands (paste a CSV to import), Settings (kill switch, how many emails to review by hand). Everything the console shows is plain text, and it is protected by the staff sign-in on every call it makes.
+
+## Staff API (`/v1/admin/outreach/...`, staff sign-in)
+`GET queue?status=needs_review|held|failed|bounced`, `POST batches/:id/approve` (optionally with edited `subject`/`body`), `POST batches/:id/reject`, `GET replies?label=other`, `GET settings`, `PUT settings` (admin only), `GET stats`. The console uses these endpoints; you can also call them directly (`docs/CLOUTLABS_API.md`). Extra: `GET creators` and `POST brands/import`.
 
 ## What is verified and what is not
 Verified here (offline, no Postgres/Redis/Nest packages available):
@@ -52,8 +55,8 @@ Verified here (offline, no Postgres/Redis/Nest packages available):
 **Not run:** the migration, the database-backed services and controllers, the queue wiring, the provider adapters against real APIs, and the changes to existing files (`config.ts`, `scheduler.ts`, `hooks.controller.ts`, `inbound.service.ts`, `webhooks.service.ts`, module files). Treat the first `npm run build`, `npm test` and `npm run db:test` as the real test; expect a few type or SQL fixes. The i-jobs test suite and `db/tests/schema.test.mjs` (updated to expect 4 sites and extended with outreach checks) are the safety net for the existing behaviour.
 
 ## Known gaps and decisions for you
-- No staff web page for the review queue, and `api/openapi.yaml` was not updated (see `docs/CLOUTLABS_API.md`).
-- The apps/web Next.js app is still the i-jobs app; the CloutLabs deployment does not need it.
+- `api/openapi.yaml` was not updated for the outreach endpoints (see `docs/CLOUTLABS_API.md`). The console has no creator-facing screens: creators use the CloutLabs app (Steeze), which calls klout-server.
+- The i-jobs website (`apps/web`) was removed. After pulling this version, run `npm install` once and commit `package-lock.json` if it changes (the lock file was pruned by hand, so npm may tidy it).
 - Brand discovery is import-based. Scraping sources (for example Apify) must respect each site's terms and local law; imported addresses should be ones businesses published for contact.
 - Provider bounces from Resend and Brevo are not read by the engine directly. Forward them (a small worker or your automation) to `POST /v1/hooks/outreach/delivery` signed with `OUTREACH_DELIVERY_SECRET` (`x-outreach-signature: sha256=<hex HMAC of the raw body>`).
 - AI model names and free limits come from the i-jobs seed (`db/seeds/0001_reference_data.sql`) and can change; the pitch task reuses the `app_paragraph` budget and reply sorting reuses `reply_sort`. Check Groq's current limits.

@@ -45,7 +45,7 @@ const PreferencesInput = z.object({
   min_rate: z.number().min(0).nullable().optional(),
 }).strict();
 
-const BrandsInput = z.object({
+export const BrandsInput = z.object({
   brands: z.array(z.object({
     name: z.string().trim().min(1).max(160),
     category: z.string().trim().max(60).nullable().optional(),

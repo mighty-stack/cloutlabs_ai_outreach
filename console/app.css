@@ -1,0 +1,57 @@
+:root {
+  --brand: #3b2a7a; --accent: #6c55d9; --tint: #e4def9; --tint-2: #f3f0fc; --ink: #0f1b3d; --muted: #5a6472;
+  --line: #d9d3f2; --ok: #1a7f4b; --warn: #a15c00; --bad: #b3261e; --bg: #faf9fe; --radius: 12px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+h1, h2, h3 { margin: 0 0 .5rem; line-height: 1.25; }
+h1 { font-size: 1.5rem; } h2 { font-size: 1.15rem; } h3 { font-size: 1rem; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.loading { padding: 3rem; text-align: center; color: var(--muted); }
+
+header.top { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.bar { max-width: 1100px; margin: 0 auto; padding: .6rem 1rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.bar img { height: 36px; display: block; }
+nav { display: flex; gap: .25rem; flex-wrap: wrap; flex: 1; }
+nav a { padding: .4rem .8rem; border-radius: 999px; text-decoration: none; color: var(--ink); font-weight: 500; }
+nav a:hover { background: var(--tint-2); }
+nav a[aria-current="page"] { background: var(--brand); color: #fff; }
+main { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+
+.card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: 1rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.stat { font-size: 1.9rem; font-weight: 700; color: var(--brand); line-height: 1.1; }
+.mt { margin-top: .7rem; }
+.muted { color: var(--muted); font-size: .9rem; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.spread { justify-content: space-between; }
+.pill { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--tint); color: var(--brand); }
+.pill.ok { background: #dff3e8; color: var(--ok); } .pill.warn { background: #fff0d6; color: var(--warn); } .pill.bad { background: #fbe0de; color: var(--bad); }
+
+.btn { border: 0; border-radius: 999px; padding: .55rem 1.1rem; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; }
+.btn:hover { background: #2d1f5f; }
+.btn.alt { background: var(--tint); color: var(--brand); } .btn.alt:hover { background: #d6cff5; }
+.btn.danger { background: var(--bad); }
+.btn:disabled { opacity: .5; cursor: default; }
+input[type=text], input[type=email], input[type=number], select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: .55rem .7rem; background: #fff; }
+textarea { min-height: 9rem; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88rem; }
+label { display: block; font-weight: 600; margin: .6rem 0 .25rem; }
+.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.tabs button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: .4rem .9rem; cursor: pointer; font-weight: 500; }
+.tabs button[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: .5rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.table-wrap { overflow-x: auto; }
+pre.email { white-space: pre-wrap; word-wrap: break-word; background: var(--tint-2); border-radius: 10px; padding: .8rem; font: inherit; margin: .4rem 0; }
+.problems { color: var(--bad); font-size: .9rem; margin: .3rem 0; }
+.notice { padding: .7rem 1rem; border-radius: 10px; margin-bottom: 1rem; background: var(--tint-2); border: 1px solid var(--line); }
+.notice.bad { background: #fbe0de; border-color: #f0b6b1; color: var(--bad); }
+.notice.ok { background: #dff3e8; border-color: #b4dec6; color: var(--ok); }
+
+.login { max-width: 26rem; margin: 8vh auto; padding: 0 1rem; text-align: center; }
+.login img { width: 240px; max-width: 70%; margin-bottom: 1.2rem; }
+.login .card { text-align: left; }
+@media (max-width: 560px) { .bar { gap: .5rem; } nav a { padding: .35rem .6rem; font-size: .9rem; } }

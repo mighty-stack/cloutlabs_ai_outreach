@@ -33,6 +33,7 @@ COPY --from=build --chown=node:node /repo/apps/engine/dist ./apps/engine/dist
 COPY --from=build --chown=node:node /repo/apps/engine/package.json ./apps/engine/package.json
 COPY --chown=node:node db/migrations ./db/migrations
 COPY --chown=node:node db/seeds ./db/seeds
+COPY --chown=node:node console ./console
 USER node
 WORKDIR /app/apps/engine
 EXPOSE 3000

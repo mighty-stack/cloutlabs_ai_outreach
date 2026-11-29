@@ -7,7 +7,10 @@ import { Uuid, ZodPipe } from '../common/zod';
 import { Db } from '../db/db.service';
 import { OutreachBrands } from './brands.service';
 import { OutreachEvents } from './events.service';
+import { agentState, interactionTier } from './core';
 import { OutreachLimits } from './limits.service';
+import { BrandsInput } from './outreach.controller';
+import { CreatorRow, toCreator } from './rows';
 
 const QueueQuery = z.object({ status: z.enum(['needs_review', 'held', 'failed', 'bounced']).default('needs_review') }).strict();
 const ApproveInput = z.object({ subject: z.string().trim().min(3).max(120).optional(), body: z.string().trim().min(20).max(4000).optional() }).strict();
@@ -81,6 +84,34 @@ export class OutreachAdminController {
            WHERE r.site_id = ${a.siteId!}::uuid AND r.label = ${q.label} ORDER BY r.received_at DESC LIMIT 100`.execute(trx),
     );
     return { items: r.rows };
+  }
+
+  /** Everyone synced from the CloutLabs app, with their agent state and how much the agent has done for them. */
+  @Auth('staff') @Get('creators')
+  async creators(@CurrentActor() a: Actor) {
+    requireRole(a, STAFF);
+    const r = await this.db.forSite(a.siteId!, (trx) =>
+      sql<CreatorRow & { leads: number; emails: number }>`
+        SELECT c.*, (SELECT count(*) FROM ol_leads l WHERE l.creator_id = c.id)::int AS leads,
+               (SELECT count(*) FROM ol_batch_creators bc JOIN ol_batches b ON b.id = bc.batch_id WHERE bc.creator_id = c.id AND b.status IN ('sent', 'bounced'))::int AS emails
+          FROM ol_creators c WHERE c.site_id = ${a.siteId!}::uuid ORDER BY c.created_at DESC LIMIT 500`.execute(trx),
+    );
+    const now = new Date();
+    return {
+      items: r.rows.map((row) => {
+        const c = toCreator(row);
+        return { external_id: row.external_id, name: row.name, niche: row.niche, city: row.city, plan: row.plan, agent_state: agentState(c), tier: interactionTier(c, now), leads: row.leads, emails: row.emails };
+      }),
+    };
+  }
+
+  /** Brand import from the console. Same checks as the site-key import. */
+  @Auth('staff') @Post('brands/import') @HttpCode(200)
+  async importBrands(@CurrentActor() a: Actor, @Body(new ZodPipe(BrandsInput)) body: z.infer<typeof BrandsInput>) {
+    requireRole(a, STAFF);
+    const out = await this.brands.import(a.siteId!, body.brands);
+    await this.events.audit(a.siteId!, `staff:${a.userId}`, 'brands_imported', { brands: body.brands.length, ...out });
+    return out;
   }
 
   @Auth('staff') @Get('settings')

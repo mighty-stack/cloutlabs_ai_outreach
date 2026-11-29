@@ -64,7 +64,7 @@ export class NotificationsService {
     let sent = 0;
     for (const n of rows) {
       if (EMAIL_TYPES.has(n.type) && n.email && n.status === 'active') {
-        await this.mail.send({ to: n.email, subject: n.title, text: `${n.body ?? ''}\n\nOpen i-jobs: ${this.config.PUBLIC_APP_URL}`.trim() });
+        await this.mail.send({ to: n.email, subject: n.title, text: `${n.body ?? ''}\n\nOpen CloutLabs: ${this.config.PUBLIC_APP_URL}`.trim() });
         sent++;
       }
       await this.db.asEngine((trx) => trx.updateTable('notifications').set({ sent_at: sql`now()`, channel: EMAIL_TYPES.has(n.type) && n.email ? 'email' : 'in_app' }).where('id', '=', n.id).execute());

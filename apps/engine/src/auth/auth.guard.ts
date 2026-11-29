@@ -46,7 +46,7 @@ export class AuthGuard implements CanActivate {
           .select('role')
           .where('user_id', '=', actor.userId)
           .executeTakeFirst();
-        if (!staff) throw Problem.forbidden('staff_only', 'Only i-jobs staff can do this');
+        if (!staff) throw Problem.forbidden('staff_only', 'Only CloutLabs staff can do this');
         actor.staffRole = staff.role;
         return true;
       }

@@ -93,9 +93,9 @@ export class AuthService {
       })
       .execute();
 
-    const text = `Your i-jobs code is ${code}. It expires in ${CODE_MINUTES} minutes. Never share it with anyone.`;
+    const text = `Your CloutLabs code is ${code}. It expires in ${CODE_MINUTES} minutes. Never share it with anyone.`;
     if (target.kind === 'email') {
-      await this.mail.send({ to: target.value, subject: `${code} is your i-jobs code`, text });
+      await this.mail.send({ to: target.value, subject: `${code} is your CloutLabs code`, text });
     } else {
       await this.sms.send({ to: target.value, text });
     }

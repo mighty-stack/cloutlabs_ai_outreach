@@ -58,63 +58,8 @@ jobs:
           DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/ijobs_test npm run db:types
           git diff --exit-code -- src/db/schema.ts || (echo "Run 'npm run db:types' and commit src/db/schema.ts" && exit 1)
 
-  web:
-    runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.1-pg16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7.4-alpine
-        ports: ["6379:6379"]
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 3s --health-retries 20
-    env:
-      DATABASE_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/ijobs
-      DATABASE_URL: postgres://ijobs_app:e2e@127.0.0.1:5432/ijobs
-      REDIS_URL: redis://127.0.0.1:6379/0
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: Database and app role
-        run: |
-          psql postgres://postgres:postgres@127.0.0.1:5432/postgres -c "CREATE DATABASE ijobs"
-          psql postgres://postgres:postgres@127.0.0.1:5432/postgres -c "CREATE ROLE ijobs_app LOGIN PASSWORD 'e2e' NOBYPASSRLS"
-      - name: Typecheck and unit tests
-        run: |
-          npm run typecheck --workspace @ijobs/web
-          npm test --workspace @ijobs/web
-      - name: Build the engine and the web app
-        run: |
-          npm run build --workspace @ijobs/engine
-          npm run build --workspace @ijobs/web
-      - name: Browser
-        run: npx --workspace @ijobs/web playwright install --with-deps chromium
-      - name: Browser tests (real engine, Postgres and Redis)
-        run: npm run e2e --workspace @ijobs/web
-      - name: Keep the report and traces if anything failed
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-report
-          path: |
-            apps/web/e2e/.out/report
-            apps/web/e2e/.out/results
-            apps/web/e2e/.out/engine.log
-          retention-days: 7
-
   image:
-    needs: [test, web]
+    needs: [test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:

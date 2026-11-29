@@ -14,7 +14,7 @@ describe('Sign-in', () => {
     await ctx.http().post('/v1/auth/codes').send({ target: email.toUpperCase() }).expect(204);
     const mail = ctx.mail.outbox.at(-1)!;
     expect(mail.to).toBe(email);
-    expect(mail.subject).toMatch(/is your i-jobs code$/);
+    expect(mail.subject).toMatch(/is your CloutLabs code$/);
 
     const res = await ctx.http().post('/v1/auth/sessions').send({ target: email, code: lastCode(mail.text) }).expect(200);
     expect(res.body.access_token).toEqual(expect.any(String));

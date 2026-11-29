@@ -143,6 +143,7 @@ else {
   console.log(`
 \x1b[1;32m+ The CloutLabs Outreach Engine is running\x1b[0m
 
+  Console:     http://localhost:3000/v1/console/   (staff sign-in: the sign-in code is printed in this terminal)
   API:         http://localhost:3000/v1        (health: /v1/health)
   Site key for klout-server while testing (local only):
                OUTREACH_ENGINE_URL=http://localhost:3000

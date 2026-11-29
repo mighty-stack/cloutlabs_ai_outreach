@@ -29,10 +29,14 @@ Optional keys (for example `GROQ_API_KEY=...`, which the AI drafting needs) go i
 
 ## Don't use
 `npm run dev` inside `apps/engine` (it uses `&`, which does not work in Windows' command prompt, and it needs settings the script provides).
-`apps/web` is the old i-jobs website and is not needed for CloutLabs.
+The old i-jobs website has been removed. The only screen is the CloutLabs Outreach Console at http://localhost:3000/v1/console/ (staff sign-in).
 
 ## Try the outreach agent locally
-The script prints a local site key. With it:
+Open the console at http://localhost:3000/v1/console/. To sign in, enter any email, then make that email a staff admin once (the sign-in code is printed in the terminal; the account is created on first sign-in):
+
+`docker exec cloutlabs-pg psql -U postgres -d cloutlabs -c "INSERT INTO staff_members (user_id, role) SELECT id, 'admin' FROM users WHERE email = 'you@example.com'"`
+
+The script also prints a local site key. With it:
 
 1. Add a creator who has consented (the free week starts now):
    `PUT /v1/outreach/creators/test1` with `{"name":"Ada Obi","niche":"food","city":"Lagos","country":"Nigeria","consent":{"given":true,"version":"v1"}}`
