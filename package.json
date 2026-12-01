@@ -1,7 +1,7 @@
 {
   "name": "cloutlabs-outreach-engine",
   "private": true,
-  "description": "The CloutLabs AI Outreach Engine: a standalone service that contacts brands on creators' behalf. Built on the i-jobs engine.",
+  "description": "The CloutLabs AI Outreach Engine: a standalone service that contacts brands on creators' behalf, reusing selected shared infrastructure from the original i-jobs codebase.",
   "workspaces": [
     "apps/*"
   ],

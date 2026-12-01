@@ -10,8 +10,7 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch dist/main.js",
     "test": "jest --runInBand",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "db:types": "kysely-codegen --dialect postgres --out-file src/db/schema.ts --exclude-pattern '(public.schema_migrations)'",
-    "source:try": "node dist/scripts/source-try.js"
+    "db:types": "kysely-codegen --dialect postgres --out-file src/db/schema.ts --exclude-pattern '(public.schema_migrations)'"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1162.0",
@@ -21,6 +20,7 @@
     "@nestjs/core": "11.2.11",
     "@nestjs/platform-express": "11.2.11",
     "bullmq": "5.81.5",
+    "cheerio": "1.1.2",
     "fast-xml-parser": "5.11.2",
     "ioredis": "5.11.1",
     "jose": "6.2.15",

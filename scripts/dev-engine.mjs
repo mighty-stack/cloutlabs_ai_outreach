@@ -15,7 +15,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,7 +61,6 @@ if (args.has('--reset')) {
   say('Wiping the local database');
   psql('postgres', 'DROP DATABASE IF EXISTS cloutlabs WITH (FORCE)');
   docker('exec', REDIS, 'redis-cli', 'flushall');
-  rmSync(join(OUT, 'storage'), { recursive: true, force: true });
 }
 if (psql('postgres', "SELECT 1 FROM pg_database WHERE datname = 'cloutlabs'").stdout.trim() !== '1') {
   const r = psql('postgres', 'CREATE DATABASE cloutlabs');
@@ -72,7 +71,6 @@ if (psql('postgres', "SELECT 1 FROM pg_roles WHERE rolname = 'ijobs_app'").stdou
 }
 
 // ------------------------------------------------------------------ build and migrate
-mkdirSync(join(OUT, 'storage'), { recursive: true });
 if (args.has('--build') || !existsSync(join(ROOT, 'apps/engine/dist/main.js'))) {
   say('Building the engine (a minute or two)');
   if (run('npm run build -w @ijobs/engine').status !== 0) fail('The build failed. Fix the errors above (or paste them to get help), then run this again.');
@@ -107,10 +105,7 @@ const env = {
   DATABASE_URL: `postgres://ijobs_app:app-dev-password@127.0.0.1:${PG_PORT}/cloutlabs`,
   DATABASE_ADMIN_URL: adminUrl,
   REDIS_URL: `redis://127.0.0.1:${REDIS_PORT}/0`,
-  PUBLIC_APP_URL: 'https://www.cloutlabs.name.ng', PUBLIC_API_URL: 'http://localhost:3000',
-  MAIL_DRIVER: 'console', SMS_DRIVER: 'none', PAGA_DRIVER: 'off',
-  STORAGE_DRIVER: 'local', STORAGE_DIR: join(OUT, 'storage'),
-  INGEST_ENABLED: 'false', IJOBS_SITE_SLUG: 'cloutlabs',
+  MAIL_DRIVER: 'console', OUTREACH_SITE_SLUG: 'cloutlabs',
   OUTREACH_ENABLED: 'true', OUTREACH_PUBLIC_URL: 'http://localhost:3000/v1', OUTREACH_PROVIDERS: 'ses:100',
   OUTREACH_MAILING_ADDRESS: 'CloutLabs, local test address',
 };

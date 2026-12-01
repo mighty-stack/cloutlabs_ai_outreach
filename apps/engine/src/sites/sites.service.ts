@@ -7,9 +7,6 @@ export interface Site {
   id: string;
   slug: string;
   name: string;
-  free_apply_limit: number;
-  allows_minors: boolean;
-  requires_community: boolean;
 }
 
 /**
@@ -34,7 +31,7 @@ export class SitesService {
     return this.cached(`key:${key}`, () =>
       this.db.k
         .selectFrom('sites')
-        .select(['id', 'slug', 'name', 'free_apply_limit', 'allows_minors', 'requires_community'])
+        .select(['id', 'slug', 'name'])
         .where('api_key_hash', '=', SitesService.hashKey(key))
         .executeTakeFirst(),
     );
@@ -44,16 +41,16 @@ export class SitesService {
     return this.cached(`slug:${slug}`, () =>
       this.db.k
         .selectFrom('sites')
-        .select(['id', 'slug', 'name', 'free_apply_limit', 'allows_minors', 'requires_community'])
+        .select(['id', 'slug', 'name'])
         .where('slug', '=', slug)
         .executeTakeFirst(),
     );
   }
 
-  /** The i-jobs app's own site, used for people who sign in directly. */
-  async ijobs(): Promise<Site> {
-    const site = await this.bySlug(this.config.IJOBS_SITE_SLUG);
-    if (!site) throw new Error(`Site "${this.config.IJOBS_SITE_SLUG}" is missing. Run the seed.`);
+  /** The CloutLabs site used by the outreach console and staff sessions. */
+  async outreach(): Promise<Site> {
+    const site = await this.bySlug(this.config.OUTREACH_SITE_SLUG);
+    if (!site) throw new Error(`Site "${this.config.OUTREACH_SITE_SLUG}" is missing. Run the seed.`);
     return site;
   }
 

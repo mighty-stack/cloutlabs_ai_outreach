@@ -92,6 +92,6 @@ export function toBrand(r: BrandRow): Brand {
   };
 }
 
-/** The reply address for a batch: replies to pitch-<token>@<reply domain> come back to us. */
-export const replyAddress = (token: string, domain: string): string => `pitch-${token}@${domain}`;
-export const REPLY_LOCAL = /^pitch-([A-Za-z0-9_-]{8,64})$/;
+/** Replies to pitch- or form-tagged addresses are routed back to the engine. */
+export const replyAddress = (token: string, domain: string, kind: 'pitch' | 'form' = 'pitch'): string => `${kind}-${token}@${domain}`;
+export const REPLY_LOCAL = /^(pitch|form)-([A-Za-z0-9_-]{8,64})$/;

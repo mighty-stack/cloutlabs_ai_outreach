@@ -1,7 +1,7 @@
 /**
  * Issues a new key for a partner site and stores only its hash.
  *
- *   node dist/scripts/site-key.js remote-hustle
+ *   node dist/scripts/site-key.js cloutlabs
  *
  * Prints the key once. Give it to that site's developers to keep in their server's
  * environment. Running it again replaces the old key, which stops working immediately.

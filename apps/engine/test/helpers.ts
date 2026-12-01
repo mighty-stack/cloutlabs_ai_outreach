@@ -3,7 +3,6 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import { createApp } from '../src/bootstrap';
 import { MailService } from '../src/messaging/mail.service';
-import { SmsService } from '../src/messaging/sms.service';
 import { RedisService } from '../src/redis/redis.service';
 import { testDbUrl } from './env';
 
@@ -11,7 +10,6 @@ export interface TestCtx {
   app: INestApplication;
   http: () => ReturnType<typeof request>;
   mail: MailService;
-  sms: SmsService;
   admin: Pool;
   close: () => Promise<void>;
 }
@@ -24,7 +22,6 @@ export async function startApp(): Promise<TestCtx> {
     app,
     http: () => request(app.getHttpServer()),
     mail: app.get(MailService),
-    sms: app.get(SmsService),
     admin,
     close: async () => {
       await admin.end();

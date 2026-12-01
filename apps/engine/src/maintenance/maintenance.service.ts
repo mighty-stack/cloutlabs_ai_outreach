@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { Db } from '../db/db.service';
 
-/** Housekeeping that runs every hour: removes expired codes, sessions and stored retries. */
+/** Housekeeping that runs every hour for shared authentication and request infrastructure. */
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger('Maintenance');
@@ -26,15 +26,6 @@ export class MaintenanceService {
                 eb('revoked_at', '<', sql<Date>`now() - interval '7 days'`),
               ]),
             )
-            .execute(),
-        ),
-        apply_meter: count(await trx.deleteFrom('apply_meter').where('delete_after', '<', sql<Date>`now()`).execute()),
-        guardian_links_expired: count(
-          await trx
-            .updateTable('guardian_consents')
-            .set({ status: 'expired' })
-            .where('status', '=', 'pending')
-            .where('created_at', '<', sql<Date>`now() - interval '14 days'`)
             .execute(),
         ),
       };

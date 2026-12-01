@@ -5,7 +5,7 @@ import { sha256Hex } from '../src/common/crypto';
 import { migrate } from '../src/migrate';
 import { adminUrl, appPassword, SITE_KEYS, TEST_DB, testDbUrl } from './env';
 
-/** Fresh test database for every run: migrations, seeds, the app role and known site keys. */
+/** Fresh test database for every run: migrations, seeds, the app role and the CloutLabs site key. */
 export default async function globalSetup() {
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();

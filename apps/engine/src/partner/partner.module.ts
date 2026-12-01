@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
 import { PartnerController } from './partner.controller';
-import { PartnerService } from './partner.service';
 import { WebhooksService } from './webhooks.service';
 
-/** Partner sites: linking their users, and webhooks back to them. */
+/** CloutLabs webhook registration and delivery. */
 @Module({
   controllers: [PartnerController],
-  providers: [PartnerService, WebhooksService],
+  providers: [WebhooksService],
   exports: [WebhooksService],
 })
 export class PartnerModule {}

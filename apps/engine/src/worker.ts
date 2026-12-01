@@ -2,21 +2,18 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { Worker } from 'bullmq';
 import { AppConfig, CONFIG } from './config/config';
-import { JobHandlers, SCHEDULES } from './ingest/scheduler';
 import { PinoNestLogger, rootLogger } from './logger';
 import { bullConnection, QUEUES, QueueName, QueueService } from './queues/queue.service';
+import { OutreachJobHandlers, SCHEDULES } from './outreach/worker';
 import { WorkerModule } from './worker.module';
 
-/** How many jobs of each queue run at once. Processing is one at a time to keep AI calls in line. */
+/** Keep AI and outreach sends serialized so provider limits remain predictable. */
 const CONCURRENCY: Partial<Record<QueueName, number>> = {
   [QUEUES.maintenance]: 1,
-  [QUEUES.ingest]: 3,
-  [QUEUES.process]: 1,
   [QUEUES.ai]: 1,
-  [QUEUES.match]: 2,
   [QUEUES.send]: 1,
-  [QUEUES.mail]: 1,
   [QUEUES.webhooks]: 1,
+  [QUEUES.discovery]: 1,
 };
 
 /**
@@ -27,7 +24,7 @@ async function main() {
   const ctx = await NestFactory.createApplicationContext(WorkerModule, { logger: new PinoNestLogger() });
   const config = ctx.get<AppConfig>(CONFIG);
   const queues = ctx.get(QueueService);
-  const handlers = ctx.get(JobHandlers).handlers(config.INGEST_ENABLED);
+  const handlers = ctx.get(OutreachJobHandlers).handlers();
 
   const workers = (Object.keys(CONCURRENCY) as QueueName[]).map(
     (name) =>
@@ -51,7 +48,7 @@ async function main() {
     await queues.queue(s.queue).upsertJobScheduler(s.id, { pattern: s.pattern }, { name: s.name, opts: { attempts: 1 } });
   }
 
-  rootLogger.info(`Worker running queues: ${workers.map((w) => w.name).join(', ')}${config.INGEST_ENABLED ? '' : ' (job fetching is off)'}`);
+  rootLogger.info(`Worker running queues: ${workers.map((w) => w.name).join(', ')}`);
 
   let stopping = false;
   const stop = async () => {

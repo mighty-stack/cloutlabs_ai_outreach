@@ -13,6 +13,7 @@ export const QUEUES = {
   send: 'send',
   mail: 'mail',
   webhooks: 'webhooks',
+  discovery: 'discovery',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

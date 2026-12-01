@@ -5,7 +5,7 @@ import { AppConfig, CONFIG } from '../config/config';
 import { Db } from '../db/db.service';
 import { RedisService } from '../redis/redis.service';
 
-export type AiTask = 'job_extract' | 'scam_check' | 'cv_parse' | 'app_paragraph' | 'reply_sort' | 'apply_pack' | 'support_answer';
+export type AiTask = 'app_paragraph' | 'reply_sort';
 
 /** Today's free tokens for this task are spent. The work waits for the next UTC day. */
 export class AiBudgetExhausted extends Error {

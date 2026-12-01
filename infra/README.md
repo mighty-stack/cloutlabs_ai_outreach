@@ -42,13 +42,21 @@ nano .env        # fill every blank: secrets with openssl rand -base64 48, the 3
 chmod 600 .env
 ```
 
-Apply the CloutLabs-specific settings from `cloutlabs.env.example` to `.env` before starting. Keep `OUTREACH_ENABLED=false` until the compliance checklist is complete.
+The checked-in `.env.example` includes both shared deployment and CloutLabs engine settings. Keep `OUTREACH_ENABLED=false`, `OUTREACH_DISCOVERY_ENABLED=false`, and `OUTREACH_CONTACT_FORMS_ENABLED=false` until the corresponding provider and compliance checks are complete.
+
+Hunter discovery is staff-triggered and its paid domain lookups are capped at 50 credits per calendar month. The selected Apify Actor charges separately per successful email result; its event charges are **not** covered by the included platform-usage credit. Its usage ledger reserves at the current maximum rate of US$0.005 per result, up to the configured amount. `APIFY_MONTHLY_EVENT_BUDGET_USD=0` keeps paid runs disabled. Do not raise it unless a separate paid-event budget has been approved.
 
 `ENGINE_IMAGE` is the image CI pushes: `ghcr.io/<owner>/<repo>/engine:latest`. If the repository is
 private: `echo <token> | docker login ghcr.io -u <github-user> --password-stdin` (a token with
 `read:packages`).
 
 ## 4. Start
+
+**Existing database warning:** starting the `migrate` service applies migration
+`0011_remove_ijobs_product.sql`, which deletes legacy i-jobs tables and data. For an existing
+database, first make a full backup, restore it to a separate database, and verify that the restore
+and migration both succeed there. Do not start the migration service against the live database until
+that review is complete. A new empty CloutLabs database does not contain legacy data to preserve.
 
 ```bash
 docker compose up -d
@@ -57,13 +65,12 @@ curl -s localhost:3000/v1/health          # {"status":"ok",...}
 docker compose logs -f api worker
 ```
 
-First start: Postgres runs `scripts/init-db.sh` (creates the `ijobs_app` role and extensions), then
-`migrate` applies the schema and reference data.
+First start: Postgres runs `scripts/init-db.sh` (creates the database role and extensions), then
+`migrate` applies the schema, CloutLabs reference data, and pending migrations.
 
 ### Site keys
 
-Each partner site (Remote Hustle, School1, the i-jobs web app) gets a key. Only its hash is stored;
-the key is printed once:
+The CloutLabs app uses a site key. Only its hash is stored; the key is printed once:
 
 ```bash
 docker compose run --rm -e DATABASE_URL="postgres://postgres:$(grep ^POSTGRES_PASSWORD .env | cut -d= -f2)@postgres:5432/ijobs" \
@@ -82,28 +89,15 @@ docker compose pull && docker compose up -d
 ```
 
 `migrate` runs first, then `api` and `worker` restart. The worker gets 60 seconds to finish running jobs.
-To roll back, set `ENGINE_IMAGE` to an earlier `:<commit-sha>` tag and run `up -d` again. Migrations only
-go forward, so a rollback across a migration needs that migration to be backwards compatible, which is
-the rule for every migration we write.
+To roll back application code, set `ENGINE_IMAGE` to an earlier `:<commit-sha>` tag and run `up -d`
+again. Database migrations are not automatically reversed; restore a verified backup if a rollback
+requires the prior schema or data.
 
-## 6. CV storage (Cloudflare R2)
-
-1. Create a private bucket `cloutlabs-files` (no public access) and an API token with read/write to that bucket only.
-   Put its keys in `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
-2. Browsers upload CVs straight to the bucket, so it needs a CORS rule (bucket → Settings → CORS policy):
-
-```json
-[{ "AllowedOrigins": ["https://www.cloutlabs.name.ng"],
-   "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type", "content-length"], "MaxAgeSeconds": 3600 }]
-```
-
-The upload link only accepts the exact file type and size the member declared, and expires in 15 minutes.
-
-## 7. Email (Amazon SES + Cloudflare Email Routing)
+## 6. Email (Amazon SES + Cloudflare Email Routing)
 
 Follow steps 5–6 in `docs/CLOUTLABS_OUTREACH.md` for CloutLabs' SES sender, bounce webhook, reply domain, and Cloudflare email worker. They use CloutLabs-owned domains and accounts; do not use the former i-jobs domains.
 
-## 8. Backups (Cloudflare R2)
+## 7. Backups (Cloudflare R2)
 
 1. In Cloudflare, create an R2 bucket `cloutlabs-backups` and an API token with read/write to it only.
 2. `rclone config`:
@@ -139,7 +133,6 @@ docker compose start api worker
 
 - **Memory.** `docker stats`. If Postgres and the worker together pass ~9 GB, lower `shared_buffers`
   or move the worker to a second free server.
-- **Disk.** The free boot volume is up to 200 GB total across instances; job descriptions and vectors
-  grow fastest. The `jobs_max_60_days` rule and the expiry job keep this in check.
+- **Disk.** Monitor Postgres, Redis persistence, and backup storage as outreach data grows.
 - **Oracle reclaims idle free servers** (very low CPU for 7 days). A live engine is never idle, but don't
   leave a test server sitting empty.

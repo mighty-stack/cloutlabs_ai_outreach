@@ -9,6 +9,7 @@ import { TokensService } from '../src/auth/tokens.service';
 import { Idempotent, IdempotencyInterceptor } from '../src/common/idempotency';
 import { ProblemFilter } from '../src/common/problem.filter';
 import { CoreModule } from '../src/core.module';
+import { sha256Hex } from '../src/common/crypto';
 import { SITE_KEYS, testDbUrl } from './env';
 
 let runs = 0;
@@ -38,10 +39,14 @@ class DemoModule {}
 
 describe('Idempotency-Key', () => {
   let app: INestApplication;
-  const key = SITE_KEYS['remote-hustle'];
+  const key = SITE_KEYS.cloutlabs;
+  const otherKey = 'sk_test_other_site_0123456789abcdef0123456789';
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
+    const admin = new Pool({ connectionString: testDbUrl(), options: '-c TimeZone=UTC' });
+    await admin.query(`INSERT INTO sites (slug, name, api_key_hash) VALUES ('test-other', 'Test Other', $1)`, [sha256Hex(otherKey)]);
+    await admin.end();
     const mod = await Test.createTestingModule({ imports: [DemoModule] }).compile();
     app = mod.createNestApplication({ logger: false });
     await app.init();
@@ -72,7 +77,7 @@ describe('Idempotency-Key', () => {
   });
 
   it('keys are separate per caller', async () => {
-    await http().post('/demo/charge').set('X-Site-Key', SITE_KEYS.school1).set('Idempotency-Key', 'k-1').send({ amount: 9 }).expect(201);
+    await http().post('/demo/charge').set('X-Site-Key', otherKey).set('Idempotency-Key', 'k-1').send({ amount: 9 }).expect(201);
     expect(runs).toBe(2);
   });
 });

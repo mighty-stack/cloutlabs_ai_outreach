@@ -7,7 +7,6 @@ import { hmacHex, randomToken, safeEqual, sixDigitCode } from '../common/crypto'
 import { Problem } from '../common/problem';
 import { Db } from '../db/db.service';
 import { MailService } from '../messaging/mail.service';
-import { SmsService } from '../messaging/sms.service';
 import { RedisService } from '../redis/redis.service';
 import { SitesService } from '../sites/sites.service';
 import { revokedSessionKey } from './auth.guard';
@@ -23,7 +22,7 @@ export interface SessionView {
   user: MeView;
 }
 
-type Target = { kind: 'email'; value: string } | { kind: 'phone'; value: string };
+type Target = { value: string };
 
 export function normaliseTarget(raw: string): Target {
   const value = raw.trim();
@@ -32,15 +31,11 @@ export function normaliseTarget(raw: string): Target {
     if (!isEmail(email)) {
       throw Problem.badRequest('invalid_request', 'Enter a valid email address', [{ field: 'target', message: 'Enter a valid email address' }]);
     }
-    return { kind: 'email', value: email };
+    return { value: email };
   }
-  const phone = value.replace(/[\s()-]/g, '');
-  if (!/^\+[1-9][0-9]{6,14}$/.test(phone)) {
-    throw Problem.badRequest('invalid_request', 'Enter an email or a phone number like +2348012345678', [
-      { field: 'target', message: 'Use international format, for example +2348012345678' },
-    ]);
-  }
-  return { kind: 'phone', value: phone };
+  throw Problem.badRequest('invalid_request', 'Enter a valid email address', [
+    { field: 'target', message: 'Enter a valid email address' },
+  ]);
 }
 
 /** How long an old refresh token still returns the tokens it was swapped for. */
@@ -56,7 +51,6 @@ export class AuthService {
     private readonly sites: SitesService,
     private readonly account: AccountService,
     private readonly mail: MailService,
-    private readonly sms: SmsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -71,16 +65,13 @@ export class AuthService {
   /** Sends a sign-in code. Always succeeds from the caller's view, so it never reveals who has an account. */
   async sendCode(rawTarget: string, ip?: string): Promise<void> {
     const target = normaliseTarget(rawTarget);
-    if (target.kind !== 'email' && !this.sms.enabled) {
-      throw Problem.unprocessable('phone_sign_in_off', 'Sign in with your email address. Phone sign-in isn’t available.');
-    }
     const perTarget = await this.redis.hit(`code:target:${target.value}`, 5, 3600);
     const perIp = ip ? await this.redis.hit(`code:ip:${this.ipHash(ip)}`, 30, 3600) : { allowed: true, retryAfterSeconds: 0 };
     if (!perTarget.allowed || !perIp.allowed) {
       throw Problem.tooMany(Math.max(perTarget.retryAfterSeconds, perIp.retryAfterSeconds), 'Too many codes requested. Wait a little and try again.');
     }
 
-    const site = await this.sites.ijobs();
+    const site = await this.sites.outreach();
     const code = sixDigitCode();
     await this.db.k
       .insertInto('auth_codes')
@@ -94,36 +85,10 @@ export class AuthService {
       .execute();
 
     const text = `Your CloutLabs code is ${code}. It expires in ${CODE_MINUTES} minutes. Never share it with anyone.`;
-    if (target.kind === 'email') {
-      await this.mail.send({ to: target.value, subject: `${code} is your CloutLabs code`, text });
-    } else {
-      await this.sms.send({ to: target.value, text });
-    }
+    await this.mail.send({ to: target.value, subject: `${code} is your CloutLabs code`, text });
   }
 
   /** Checks a code and starts a session. Creates the account on first sign-in. */
-  /** Checks and uses up a code sent to a phone or email, without signing in (trial phone checks). */
-  async verifyCode(rawTarget: string, code: string): Promise<string> {
-    const target = normaliseTarget(rawTarget);
-    const row = await this.db.k
-      .selectFrom('auth_codes')
-      .select(['id', 'code_hash', 'attempts', 'expires_at'])
-      .where('target', '=', target.value)
-      .where('purpose', '=', 'login')
-      .where('used_at', 'is', null)
-      .orderBy('created_at', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    if (!row || row.expires_at.getTime() < Date.now()) throw Problem.unauthorized('code_expired', 'This code has expired. Request a new one.');
-    if (row.attempts >= MAX_ATTEMPTS) throw Problem.unauthorized('code_locked', 'Too many wrong tries. Request a new code.');
-    if (!safeEqual(row.code_hash, this.codeHash(target.value, code))) {
-      await this.db.k.updateTable('auth_codes').set({ attempts: row.attempts + 1 }).where('id', '=', row.id).execute();
-      throw Problem.unauthorized('code_invalid', 'That code is not right. Check it and try again.');
-    }
-    await this.db.k.updateTable('auth_codes').set({ used_at: new Date() }).where('id', '=', row.id).execute();
-    return target.value;
-  }
-
   async signIn(rawTarget: string, code: string, meta: { ip?: string; userAgent?: string }): Promise<SessionView> {
     const target = normaliseTarget(rawTarget);
     const tries = await this.redis.hit(`signin:target:${target.value}`, 15, 900);
@@ -150,7 +115,7 @@ export class AuthService {
       throw Problem.unauthorized('code_invalid', 'That code is not right. Check it and try again.');
     }
 
-    const site = await this.sites.ijobs();
+    const site = await this.sites.outreach();
     const { userId, refresh, sessionId } = await this.db.k.transaction().execute(async (trx) => {
       const used = await trx
         .updateTable('auth_codes')
@@ -161,24 +126,22 @@ export class AuthService {
         .executeTakeFirst();
       if (!used) throw Problem.unauthorized('code_expired', 'This code was already used. Request a new one.');
 
-      const column = target.kind === 'email' ? 'email' : 'phone';
-      const verifiedColumn = target.kind === 'email' ? 'email_verified_at' : 'phone_verified_at';
       let user = await trx
         .selectFrom('users')
         .select(['id', 'status'])
-        .where(column, '=', target.value)
+        .where('email', '=', target.value)
         .executeTakeFirst();
       if (!user) {
         user = await trx
           .insertInto('users')
-          .values({ [column]: target.value, [verifiedColumn]: sql`now()` })
+          .values({ email: target.value, email_verified_at: sql`now()` })
           .returning(['id', 'status'])
           .executeTakeFirstOrThrow();
       } else {
         if (user.status !== 'active') throw Problem.forbidden('account_suspended', 'This account is suspended. Contact support.');
         await trx
           .updateTable('users')
-          .set({ [verifiedColumn]: sql`coalesce(${sql.ref(verifiedColumn)}, now())` })
+          .set({ email_verified_at: sql`coalesce(email_verified_at, now())` })
           .where('id', '=', user.id)
           .execute();
       }
@@ -261,7 +224,7 @@ export class AuthService {
       access_token: await this.tokens.signAccess({ userId, sessionId, siteId }),
       refresh_token: refresh,
       expires_in: this.tokens.accessSeconds,
-      user: await this.account.getMe(userId, siteId),
+      user: await this.account.getMe(userId),
     };
   }
 }

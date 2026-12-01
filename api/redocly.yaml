@@ -1,4 +1,4 @@
-# Lint settings for the i-jobs API spec.
+# Lint settings for the CloutLabs Outreach Engine API spec.
 extends:
   - recommended
 rules:

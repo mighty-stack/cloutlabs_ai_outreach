@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { buildMime } from '../applying/mime';
+import { buildMime } from '../common/mime';
 import { AppConfig, CONFIG } from '../config/config';
 import { MailService } from '../messaging/mail.service';
 

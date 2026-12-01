@@ -8,7 +8,7 @@ It runs beside the CloutLabs app (Steeze and klout-server), not inside it.
 |---|---|
 | **Staff console** (review queue, replies, creators, brand import, kill switch) | `console/`, served at `/v1/console/` |
 | The engine (API and background worker) | `apps/engine/`, outreach code in `apps/engine/src/outreach/` |
-| Database | `db/migrations/0009_outreach.sql` (the `ol_*` tables) |
+| Database | `db/migrations/` (shared schema, outreach schema, and legacy cleanup) |
 | Connect the CloutLabs app (MERN) | `integrations/klout-server/` |
 | Guides | `docs/CLOUTLABS_OUTREACH.md` (start here), `docs/CLOUTLABS_API.md`, `docs/LOCAL_DEV.md` |
 | Deployment | `infra/` and `infra/cloutlabs.env.example` |
@@ -34,6 +34,6 @@ The optional staff console is served by the engine API at `/v1/console/`.
 Everything outreach-related is off until `OUTREACH_ENABLED=true`, and the kill switch starts ON.
 
 ## Where this came from
-The engine is built on the i-jobs engine (queues, AI budget, email sending, staff sign-in, partner site keys, webhooks).
+The engine reuses selected shared infrastructure from the original i-jobs codebase (queues, AI budgets, email sending, staff sign-in, site keys, and webhooks).
 The i-jobs website and demo scripts were removed; this repository is CloutLabs only. The original README is kept for engine background in
 `docs/ORIGIN_IJOBS_README.md`.

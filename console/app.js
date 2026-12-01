@@ -49,7 +49,7 @@ async function api(path, { method = 'GET', body, auth = true } = {}) {
 
 // ---------------------------------------------------------------- shell
 const app = document.getElementById('app');
-const NAV = [['dashboard', 'Dashboard'], ['queue', 'Review queue'], ['replies', 'Replies'], ['creators', 'Creators'], ['brands', 'Brands'], ['settings', 'Settings']];
+const NAV = [['dashboard', 'Dashboard'], ['queue', 'Review queue'], ['replies', 'Replies'], ['creators', 'Creators'], ['brands', 'Brands'], ['discovery', 'Discovery'], ['forms', 'Contact forms'], ['settings', 'Settings']];
 
 function shell(active, content) {
   return [
@@ -258,6 +258,125 @@ function brands() {
       box, h('p', {}, h('button', { class: 'btn', onclick: run }, 'Import brands')), out)];
 }
 
+function safeLink(raw) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === 'https:') return h('a', { href: url.toString(), target: '_blank', rel: 'noopener noreferrer' }, raw);
+  } catch { /* display untrusted values as plain text */ }
+  return h('span', {}, raw);
+}
+
+async function discovery() {
+  const query = h('input', { type: 'text', maxlength: '160', placeholder: 'e.g. beauty brands in Nigeria', 'aria-label': 'Brand search' });
+  const limit = h('input', { type: 'number', min: '1', max: '50', value: '20', 'aria-label': 'Maximum companies' });
+  const output = h('div');
+  const runs = h('div');
+  const loadRuns = async () => {
+    const { items } = await api('/admin/outreach/discovery');
+    rc(runs, items.length ? items.map((r) => h('div', { class: 'card' },
+      h('div', { class: 'row spread' }, h('strong', {}, r.query), pill(r.status, r.status === 'failed' ? 'bad' : r.status === 'completed' ? 'ok' : '')),
+      h('div', { class: 'muted' }, `${r.hunter_results} Hunter results - ${r.brands_created} new brands - ${r.contacts_added} contacts - ${r.form_targets_added} forms`),
+      h('div', { class: 'muted' }, `Hunter credits: ${r.hunter_credits_used} - Apify event charges: $${Number(r.apify_charge_usd || 0).toFixed(6)} - ${fmt(r.created_at)}`),
+      r.error ? h('div', { class: 'problems' }, r.error) : null)) : h('p', { class: 'muted' }, 'No discovery runs yet.'));
+  };
+  const run = async (e) => {
+    e.target.disabled = true;
+    rc(output);
+    try {
+      const result = await api('/admin/outreach/discovery', { method: 'POST', body: { query: query.value.trim(), limit: Number(limit.value) } });
+      rc(output, notice(`Discovery queued: ${result.id}. Refresh the run list to check progress.`, 'ok'));
+      await loadRuns();
+    } catch (err) { rc(output, notice(err.message, 'bad')); }
+    e.target.disabled = false;
+  };
+  await loadRuns();
+  return [h('h1', {}, 'Brand discovery'),
+    h('div', { class: 'card' },
+      h('p', {}, 'Search Hunter for companies, then look up only public generic email addresses found on the web. Discovery is started by staff; it does not run on a schedule.'),
+      h('p', { class: 'muted' }, 'Hunter Domain Search is capped at 50 credits per calendar month. Apify website scraping is off unless a separate paid-event budget is explicitly configured; those event charges are not covered by Apify platform credits.'),
+      h('label', {}, 'Search query'), query,
+      h('label', {}, 'Maximum companies (1–50)'), limit,
+      h('p', {}, h('button', { class: 'btn', onclick: run }, 'Start discovery')), output),
+    h('h2', {}, 'Recent runs'),
+    h('button', { class: 'btn alt', onclick: () => loadRuns().catch(showError(runs)) }, 'Refresh runs'), runs];
+}
+
+async function contactForms(status = 'needs_review') {
+  const wrap = h('div');
+  const replyWrap = h('div');
+  const { items: creators } = await api('/admin/outreach/creators');
+  const activeCreators = creators.filter((c) => c.agent_state === 'active');
+  const load = async (current) => {
+    rc(wrap, h('p', { class: 'loading' }, 'Loading...'));
+    const { items } = await api(`/admin/outreach/forms?status=${encodeURIComponent(current)}`);
+    rc(wrap, items.length ? items.map((form) => {
+      const notes = h('div');
+      const permission = h('input', { type: 'checkbox', 'aria-label': 'Confirm the site permits this outreach' });
+      const creatorInputs = activeCreators.map((creator) => h('label', { class: 'row' },
+        h('input', { type: 'checkbox', value: creator.external_id }),
+        `${creator.name} (${creator.external_id})`));
+      const message = h('textarea', { 'aria-label': 'Contact form message', placeholder: 'Write a concise partnership introduction. Identify CloutLabs and the creator(s), and include a clear way to reply.' });
+      const approve = async (e) => {
+        e.target.disabled = true;
+        try {
+          await api(`/admin/outreach/forms/${form.id}/approve`, { method: 'POST', body: { permission_confirmed: true } });
+          await load(current);
+        } catch (err) { e.target.disabled = false; rc(notes, notice(err.message, 'bad')); }
+      };
+      const submit = async (e) => {
+        const selected = [...creatorInputs].filter((label) => label.querySelector('input').checked).map((label) => label.querySelector('input').value);
+        if (!confirm(`Submit this message to ${form.brand_name}?`)) return;
+        e.target.disabled = true;
+        try {
+          const result = await api(`/admin/outreach/forms/${form.id}/submit`, {
+            method: 'POST',
+            body: { creator_external_ids: selected, message: message.value.trim() },
+          });
+          rc(notes, notice(result.status === 'submitted' ? 'The form accepted the submission.' : `Saved for staff review: ${result.detail.replace(/_/g, ' ')}.`, result.status === 'submitted' ? 'ok' : 'bad'));
+          await load(current);
+        } catch (err) { e.target.disabled = false; rc(notes, notice(err.message, 'bad')); }
+      };
+      return h('div', { class: 'card' },
+        h('div', { class: 'row spread' }, h('h3', {}, form.brand_name), pill(form.status, form.status === 'needs_staff' ? 'warn' : '')),
+        h('p', {}, 'Website: ', safeLink(form.brand_website || '-')),
+        h('p', {}, 'Form: ', safeLink(form.form_url)),
+        form.source_url ? h('p', { class: 'muted' }, 'Found on: ', safeLink(form.source_url)) : null,
+        form.latest_submission_detail ? h('p', { class: 'problems' }, `Previous attempt: ${form.latest_submission_detail.replace(/_/g, ' ')}${form.latest_response_status ? ` (HTTP ${form.latest_response_status})` : ''}`) : null,
+        form.last_submitted_at ? h('p', { class: 'muted' }, `An external submission was already attempted at ${fmt(form.last_submitted_at)}. Do not retry automatically.`) : null,
+        current === 'needs_review' || (current === 'needs_staff' && !form.last_submitted_at)
+          ? h('div', {}, h('label', { class: 'row' }, permission, 'I verified that the public form and its terms permit this partnership outreach. I confirmed no login or CAPTCHA is required.'),
+            h('button', { class: 'btn', onclick: (e) => permission.checked ? approve(e) : rc(notes, notice('Confirm permission after checking the site terms.', 'bad')) }, 'Approve form for one submission'))
+          : null,
+        current === 'approved' && !form.last_submitted_at
+          ? [h('p', { class: 'muted' }, 'Select only creators with current consent. The server checks consent again immediately before posting.'),
+            h('div', {}, creatorInputs),
+            h('label', {}, 'Message'), message,
+            h('button', { class: 'btn', onclick: submit }, 'Submit contact form')]
+          : null,
+        notes);
+    }) : h('p', { class: 'muted' }, 'No contact forms in this queue.'));
+  };
+  const loadReplies = async () => {
+    rc(replyWrap, h('p', { class: 'loading' }, 'Loading...'));
+    const { items } = await api('/admin/outreach/form-replies');
+    rc(replyWrap, items.length ? items.map((reply) => h('div', { class: 'card' },
+      h('div', { class: 'row spread' }, h('h3', {}, reply.brand_name), pill('form reply')),
+      h('div', { class: 'muted' }, `${reply.from_addr} - ${fmt(reply.received_at)} - on behalf of ${(reply.creators || []).join(', ') || 'creator(s)'}`),
+      reply.subject ? h('div', {}, h('strong', {}, reply.subject)) : null,
+      h('pre', { class: 'email' }, reply.text_excerpt || '(no text)'))) : h('p', { class: 'muted' }, 'No contact-form replies yet.'));
+  };
+  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Contact form status' });
+  const drawTabs = (current) => rc(tabs, ...[['needs_review', 'Needs review'], ['approved', 'Approved'], ['needs_staff', 'Needs staff'], ['submitted', 'Submitted'], ['blocked', 'Blocked']].map(([id, label]) =>
+    h('button', { 'aria-pressed': String(id === current), onclick: () => { drawTabs(id); load(id).catch(showError(wrap)); } }, label)));
+  drawTabs(status);
+  await Promise.all([load(status), loadReplies()]);
+  return [h('h1', {}, 'Contact forms'),
+    h('p', { class: 'muted' }, 'Newly discovered forms are never submitted automatically. An admin must confirm permission for each form. Login, CAPTCHA, external form actions, unsupported required fields, and website restrictions are not bypassed; those targets are flagged for staff.'),
+    tabs, wrap,
+    h('div', { class: 'row spread' }, h('h2', {}, 'Replies to contact forms'), h('button', { class: 'btn alt', onclick: () => loadReplies().catch(showError(replyWrap)) }, 'Refresh replies')),
+    replyWrap];
+}
+
 async function settings() {
   const s = await api('/admin/outreach/settings');
   const review = h('input', { type: 'number', min: '0', value: String(s.manual_review_first_n), 'aria-label': 'Emails to review by hand' });
@@ -283,7 +402,7 @@ async function settings() {
 
 // ---------------------------------------------------------------- router
 const showError = (target) => (err) => rc(target, notice(err.message, 'bad'));
-const PAGES = { dashboard, queue, replies, creators, brands, settings };
+const PAGES = { dashboard, queue, replies, creators, brands, discovery, forms: contactForms, settings };
 
 async function render() {
   if (!session) { mount(loginView()); return; }

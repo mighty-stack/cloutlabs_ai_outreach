@@ -1,14 +1,16 @@
 # CloutLabs Outreach Engine: guide
 
-A standalone service that contacts brands on creators' behalf. It runs beside the CloutLabs MERN app (Steeze + klout-server), not inside it. It is built on the i-jobs engine, reusing its sign-in for staff, partner site keys, webhooks, queues (BullMQ), AI budget (Groq free tier), email sending (SES), the Cloudflare inbound-email worker, and its bounce/complaint handling.
+A standalone service that contacts brands on creators' behalf. It runs beside the CloutLabs MERN app (Steeze + klout-server), not inside it. It reuses selected shared infrastructure from the original i-jobs codebase: staff sign-in, site keys, webhooks, queues (BullMQ), AI budgets, email delivery, inbound email, and bounce/complaint handling.
 
 ## What it does
 1. **Plan** (every 10 min): pairs each eligible brand with up to 3 matching creators (niche 50, location 25, budget 15, CloutLabs score 10; creators with fewer recent placements get a boost). Only as many as today's cap can send.
 2. **Draft** (every 3 min): the AI writes a short email from the creators' public facts only. Code then rejects any draft with an invented number, unknown link, hype phrase, or no creator named. Two failed drafts are held for a person. Code (not the AI) adds the disclosure ("Sent by CloutLabs on behalf of ...") and the unsubscribe link.
-3. **Review**: the first `manual_review_first_n` (default 50) emails wait in a staff queue. After that they are approved automatically.
+3. **Safety gate**: passing drafts are auto-approved by default (`manual_review_first_n=0`). A staff member can configure a review count when needed; drafts that fail validation are held for a person after two attempts.
 4. **Send** (every minute, a few per run): re-checks the kill switch, suppression list, bounce flags and that every featured creator is still active; counts against the warm-up cap and the chosen provider's own daily limit; spreads across providers round-robin.
 5. **Replies**: arrive at `pitch-<token>@<reply domain>`. Rules label them first (opt-outs are always caught by rules), then the AI if unclear. *Interested* and *question* create a lead per featured creator and send a webhook to the CloutLabs app. An interested brand gets a short "we'll connect you" reply so it is never left waiting.
 6. **Bounces and complaints** (SES, or other providers via a signed post): the address is suppressed everywhere and the provider's stats feed the throttle.
+7. **Brand discovery** (staff-triggered): Hunter Discover returns candidate companies; public generic, found addresses are looked up within a 50-credit monthly limit. Optional Apify scraping is separately budgeted and disabled at `$0` by default.
+8. **Contact forms**: detected forms wait for an admin to confirm site permission. Only simple same-host HTTPS forms are eligible; each approved target can be submitted once after checking creator consent, cooldown, kill switch, and daily cap. Replies sent to `form-<token>@<reply domain>` appear in the staff console.
 
 ## Creator rules (enforced here, in `core/lock.ts` and `creators.service.ts`)
 - **Consent first.** No consent means the agent does nothing for that creator.
@@ -27,12 +29,12 @@ Not built yet: replying to brands from inside the app (`reply_to_brand`, `approv
 
 ## Setup
 1. **Clone and keep it private.** Confirm the group may reuse the i-jobs code. Use fresh keys and CloutLabs' own accounts (SES, Cloudflare, Groq, R2); never the other products'.
-2. **Run the tests** (Codespace or any machine with Docker): `npm install && npm test`, then `npm run db:test`. Both Postgres-backed suites need the environment described in `apps/engine/test/README.md`. Also run `cd integrations/klout-server && npm test`.
+2. **Run the tests**: `npm --prefix apps/engine run typecheck`, `npm --prefix apps/engine run build`, and `npm run db:test`. Engine integration tests additionally need PostgreSQL with pgvector and Redis as described in `apps/engine/test/README.md`; Docker is not installed in the current development environment. Also run `cd integrations/klout-server && npm test`.
 3. **Deploy** following `infra/README.md`, adding the settings from `infra/cloutlabs.env.example`. Suggested hostnames (one level below your zone so Cloudflare's free certificate applies): `engine.cloutlabs.name.ng` for the API tunnel.
-4. **Migrate and seed**: the `migrate` service applies `0009_outreach.sql` and the CloutLabs seed. Then issue the site key: `node dist/scripts/site-key.js cloutlabs` (shown once; put it in klout-server as `OUTREACH_SITE_KEY`).
+4. **Review the migration before deploying it.** Migration `0011_remove_ijobs_product.sql` is destructive: it removes legacy i-jobs data and schema. Back up the database, verify that the backup can be restored, and test the migration on a restored copy before applying it anywhere with data. After it is approved, migrate and seed; then issue the site key with `node dist/scripts/site-key.js cloutlabs` (shown once; put it in klout-server as `OUTREACH_SITE_KEY`).
 5. **Sending domain**: verify `mail.cloutlabs.name.ng` in SES (DKIM, SPF, and a DMARC record), request production access (out of the SES sandbox), create the configuration set `cloutlabs-outreach` publishing Bounce and Complaint events to your SNS topic, and subscribe it to `https://engine.cloutlabs.name.ng/v1/hooks/ses`.
 6. **Replies**: enable Cloudflare Email Routing for `reply.cloutlabs.name.ng` and send its catch-all to the existing email worker (`infra/email-worker`), which posts to `/v1/hooks/inbound-email`. Replies to `pitch-...` addresses are recognised automatically.
-7. **Staff**: with `IJOBS_SITE_SLUG=cloutlabs`, staff sign in with an email code on the CloutLabs site (`POST /v1/auth/...`, see `api/README.md`). After your first sign-in, make yourself an admin (as the database owner):
+7. **Staff**: with `OUTREACH_SITE_SLUG=cloutlabs`, staff sign in with an email code on the CloutLabs site (`POST /v1/auth/...`, see `api/README.md`). After your first sign-in, make yourself an admin (as the database owner):
    ```sql
    INSERT INTO staff_members (user_id, role) SELECT id, 'admin' FROM users WHERE email = 'you@example.com';
    ```
@@ -41,22 +43,23 @@ Not built yet: replying to brands from inside the app (`reply_to_brand`, `approv
 10. **Go live carefully**: finish `docs/outreach-pack/06_COMPLIANCE_CHECKLIST.md`; set `OUTREACH_ENABLED=true`; keep the kill switch ON; create a few test creators (with consent) and a few brands you control; flip the kill switch OFF (`PUT /v1/admin/outreach/settings`); read and approve the first emails in `GET /v1/admin/outreach/queue`; watch `GET /v1/admin/outreach/stats`.
 
 ## Staff console
-Open `https://engine.cloutlabs.name.ng/v1/console/` (locally `http://localhost:3000/v1/console/`) and sign in with your staff email. Pages: Dashboard (today's sends against the warm-up cap, providers, kill switch state), Review queue (read, edit, approve or reject the first emails), Replies (including the ones the AI could not label), Creators, Brands (paste a CSV to import), Settings (kill switch, how many emails to review by hand). Everything the console shows is plain text, and it is protected by the staff sign-in on every call it makes.
+Open `https://engine.cloutlabs.name.ng/v1/console/` (locally `http://localhost:3000/v1/console/`) and sign in with your staff email. Pages: Dashboard, Review queue, Replies, Creators, Brands, Discovery, Contact forms, and Settings. Discovery runs only when staff start them; every form target needs an admin's permission confirmation before a one-time submission. Form replies are shown alongside the form review page. Everything the console shows is plain text, and it is protected by staff sign-in on every call it makes.
 
 ## Staff API (`/v1/admin/outreach/...`, staff sign-in)
-`GET queue?status=needs_review|held|failed|bounced`, `POST batches/:id/approve` (optionally with edited `subject`/`body`), `POST batches/:id/reject`, `GET replies?label=other`, `GET settings`, `PUT settings` (admin only), `GET stats`. The console uses these endpoints; you can also call them directly (`docs/CLOUTLABS_API.md`). Extra: `GET creators` and `POST brands/import`.
+`GET queue?status=needs_review|held|failed|bounced`, `POST batches/:id/approve` (optionally with edited `subject`/`body`), `POST batches/:id/reject`, `GET replies?label=other`, `GET settings`, `PUT settings` (admin only), and `GET stats`. Discovery and forms: `GET|POST discovery` (start is admin-only), `GET forms?status=...`, `POST forms/:id/approve` and `POST forms/:id/submit` (admin-only), and `GET form-replies`. The console uses these endpoints; see `docs/CLOUTLABS_API.md` for request shapes.
 
 ## What is verified and what is not
-Verified here (offline, no Postgres/Redis/Nest packages available):
-- The core logic: 18 unit tests pass, and it type-checks under TypeScript strict mode (`apps/engine/test/outreach-core.spec.ts`).
-- The MERN integration kit: 13 tests pass (`integrations/klout-server`).
-- A local type check of the whole outreach module with external packages stubbed found and fixed one real error; it cannot check Kysely, NestJS or zod usage.
+Verified in the current workspace:
+- Engine source and tests pass `npm run typecheck`; the engine passes `npm run build`.
+- The isolated PGlite schema suite applies migrations and seeds and passes all 9 schema checks.
+- Engine integration tests could not start because PostgreSQL was unavailable at `127.0.0.1:54329`; Docker is not installed here.
 
-**Not run:** the migration, the database-backed services and controllers, the queue wiring, the provider adapters against real APIs, and the changes to existing files (`config.ts`, `scheduler.ts`, `hooks.controller.ts`, `inbound.service.ts`, `webhooks.service.ts`, module files). Treat the first `npm run build`, `npm test` and `npm run db:test` as the real test; expect a few type or SQL fixes. The i-jobs test suite and `db/tests/schema.test.mjs` (updated to expect 4 sites and extended with outreach checks) are the safety net for the existing behaviour.
+No deployed database was accessed or migrated. The migration test runs against an isolated in-memory database; it is not a substitute for testing `0011_remove_ijobs_product.sql` against a restored copy of the target database. Provider APIs and live email delivery were not used.
 
 ## Known gaps and decisions for you
-- `api/openapi.yaml` was not updated for the outreach endpoints (see `docs/CLOUTLABS_API.md`). The console has no creator-facing screens: creators use the CloutLabs app (Steeze), which calls klout-server.
-- Brand discovery is import-based. Scraping sources (for example Apify) must respect each site's terms and local law; imported addresses should be ones businesses published for contact.
+- The console has no creator-facing screens: creators use the CloutLabs app (Steeze), which calls klout-server.
+- Discovery requires `OUTREACH_DISCOVERY_ENABLED=true` and a Hunter key. Hunter's Discover search is free; the code allows at most 50 monthly credits for found generic domain lookups. Apify additionally requires an API token and an explicitly configured event budget; the safe default is `APIFY_MONTHLY_EVENT_BUDGET_USD=0`, and the application caps the value at US$5/month. Its usage ledger reserves the actor's current maximum rate of US$0.005 per email result, so lower account discounts cannot cause the configured cap to be exceeded. Event charges are separate from included platform usage credit.
+- Contact-form submissions require `OUTREACH_CONTACT_FORMS_ENABLED=true` and admin confirmation for each form. The daily limit defaults to 5. Confirm the form and website terms permit outreach before approving; the code does not bypass login, CAPTCHA, site restrictions, or ambiguous forms.
 - Provider bounces from Resend and Brevo are not read by the engine directly. Forward them (a small worker or your automation) to `POST /v1/hooks/outreach/delivery` signed with `OUTREACH_DELIVERY_SECRET` (`x-outreach-signature: sha256=<hex HMAC of the raw body>`).
 - AI model names and free limits come from the i-jobs seed (`db/seeds/0001_reference_data.sql`) and can change; the pitch task reuses the `app_paragraph` budget and reply sorting reuses `reply_sort`. Check Groq's current limits.
 - Consent wording, the email footer and cold-email practice need legal review for Nigeria and every market you email.

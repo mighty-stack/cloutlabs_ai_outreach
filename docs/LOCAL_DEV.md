@@ -24,7 +24,8 @@ and starts the API on http://localhost:3000 and the background worker. Check htt
 | `npm run dev -- --send-on` | Turn the outreach kill switch OFF locally |
 | Ctrl+C | Stop the apps (the database containers keep running; `docker stop cloutlabs-pg cloutlabs-redis`) |
 
-Local mode prints emails in the terminal instead of sending them, turns texts and payments off, and does not fetch job listings.
+Local mode prints sign-in emails in the terminal and keeps the outreach kill switch on unless `--send-on` is passed.
+It does not run job-board ingestion.
 Optional keys (for example `GROQ_API_KEY=...`, which the AI drafting needs) go in `.dev/keys.env`.
 
 ## Don't use
@@ -43,5 +44,4 @@ The script also prints a local site key. With it:
 2. Import a brand you control: `POST /v1/outreach/brands/import` with `{"brands":[{"name":"Test Cafe","category":"food","city":"Lagos","country":"Nigeria","contacts":[{"email":"you@yourdomain.com"}]}]}`.
    (The address needs a real mail server; use an address on a real domain.)
 3. `npm run dev -- --send-on`, then wait a few minutes. The planner, drafter and sender run on timers. Without `GROQ_API_KEY` the drafter waits.
-4. Emails appear in the terminal. The first 50 need staff approval (see `docs/CLOUTLABS_OUTREACH.md`); for local testing you can lower it:
-   `docker exec cloutlabs-pg psql -U postgres -d cloutlabs -c "UPDATE ol_settings SET manual_review_first_n = 0"`
+4. Emails appear in the terminal. Passing drafts are auto-approved by default; safety-check failures are held for staff. The console's settings page can enable a manual review threshold if needed.

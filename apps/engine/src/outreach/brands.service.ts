@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { promises as dns } from 'node:dns';
 import { sql } from 'kysely';
+import { Problem } from '../common/problem';
+import { assertPublicHttpsUrl, resolvesPublic } from '../common/safe-url';
 import { Db } from '../db/db.service';
 
 export interface BrandInput {
@@ -13,6 +15,7 @@ export interface BrandInput {
   budget_max?: number | null;
   source?: string;
   contacts: { email: string; source_url?: string }[];
+  contact_forms?: { url: string; source_url?: string }[];
 }
 
 const SYNTAX = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
@@ -46,7 +49,7 @@ export class OutreachBrands {
   }
 
   async import(siteId: string, brands: BrandInput[]) {
-    const out = { brands_created: 0, contacts_added: 0, contacts_unverified: 0, contacts_suppressed: 0, contacts_duplicate: 0 };
+    const out = { brands_created: 0, contacts_added: 0, contacts_unverified: 0, contacts_suppressed: 0, contacts_duplicate: 0, form_targets_added: 0, form_targets_duplicate: 0 };
     for (const b of brands) {
       const brandId = await this.db.forSite(siteId, async (trx) => {
         // The same business (name and city) is one brand, however many times it is imported.
@@ -60,7 +63,7 @@ export class OutreachBrands {
         return row.rows[0].id;
       });
 
-      for (const c of b.contacts) {
+      for (const c of b.contacts ?? []) {
         const email = c.email.trim().toLowerCase();
         const check = await this.verify(email);
         const suppressed = await this.db.asEngine((trx) => sql`SELECT 1 FROM email_suppressions WHERE address = ${email}`.execute(trx));
@@ -74,6 +77,21 @@ export class OutreachBrands {
         out.contacts_added++;
         if (!check.ok) out.contacts_unverified++;
         if (suppressed.rows.length) out.contacts_suppressed++;
+      }
+
+      for (const form of b.contact_forms ?? []) {
+        const url = assertPublicHttpsUrl(form.url, 'contact form URL');
+        if (!(await resolvesPublic(url.hostname))) {
+          throw Problem.unprocessable('unsafe_contact_form_url', 'Contact form URL must resolve to a public address');
+        }
+        const res = await this.db.forSite(siteId, (trx) =>
+          sql<{ id: string }>`
+            INSERT INTO ol_form_targets (site_id, brand_id, form_url, source_url)
+            VALUES (${siteId}::uuid, ${brandId}::uuid, ${url.toString()}, ${form.source_url ?? null})
+            ON CONFLICT (site_id, form_url) DO NOTHING RETURNING id`.execute(trx),
+        );
+        if (res.rows.length) out.form_targets_added++;
+        else out.form_targets_duplicate++;
       }
     }
     return out;

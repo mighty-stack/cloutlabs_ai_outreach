@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { AiBadOutput, AiBudgetExhausted, AiRateLimited, AiService } from '../ai/ai.service';
-import { withoutQuotes } from '../applying/replies';
+import { withoutQuotes } from '../common/email-text';
 import { AppConfig, CONFIG } from '../config/config';
 import { Db } from '../db/db.service';
 import { MailService } from '../messaging/mail.service';
@@ -28,6 +28,14 @@ export const ReplyClass = z.object({
   summary: z.string().max(300),
 });
 
+interface SesDeliveryEvent {
+  eventType?: string;
+  notificationType?: string;
+  mail?: { messageId?: string };
+  bounce?: { bounceType?: string; bouncedRecipients?: { emailAddress?: string }[] };
+  complaint?: { complainedRecipients?: { emailAddress?: string }[] };
+}
+
 /** Replies from brands (to pitch-<token>@reply domain), unsubscribes, and bounce/complaint notices. */
 @Injectable()
 export class OutreachInbound {
@@ -51,8 +59,29 @@ export class OutreachInbound {
 
   async receive(m: InboundMail): Promise<{ stored: boolean }> {
     const local = m.to.toLowerCase().trim().split('@')[0];
-    const token = REPLY_LOCAL.exec(local)?.[1];
-    if (!token) return { stored: false };
+    const match = REPLY_LOCAL.exec(local);
+    if (!match) return { stored: false };
+    const [, kind, token] = match;
+    if (kind === 'form') {
+      const form = await this.db.asEngine((trx) =>
+        sql<{ id: string; site_id: string }>`
+          SELECT id, site_id FROM ol_form_submissions
+           WHERE reply_token = ${token} AND status IN ('submitting', 'submitted')`.execute(trx),
+      );
+      const submission = form.rows[0];
+      if (!submission) {
+        this.logger.warn('Reply to an unknown contact-form address');
+        return { stored: false };
+      }
+      await this.db.asEngine((trx) =>
+        sql`
+          INSERT INTO ol_form_replies (site_id, submission_id, from_addr, subject, raw_key, text_excerpt, provider_message_id)
+          VALUES (${submission.site_id}::uuid, ${submission.id}::uuid, ${m.from}, ${m.subject?.slice(0, 500) ?? null},
+                  ${m.raw_key}, ${m.text ? withoutQuotes(m.text).slice(0, 4000) : null}, ${m.message_id ?? null})
+          ON CONFLICT (provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING`.execute(trx),
+      );
+      return { stored: true };
+    }
     const batch = await this.db.asEngine((trx) => sql<{ id: string; site_id: string }>`SELECT id, site_id FROM ol_batches WHERE reply_token = ${token}`.execute(trx));
     const b = batch.rows[0];
     if (!b) {
@@ -162,6 +191,27 @@ export class OutreachInbound {
       await sql`UPDATE ol_batches SET status = 'held', error = 'recipient_suppressed'
                  WHERE contact_id IN (SELECT id FROM ol_contacts WHERE email = ${address}) AND status IN ('draft', 'needs_review', 'approved')`.execute(trx);
     });
+  }
+
+  /** Process permanent SES bounces and complaints through the same suppression path as other providers. */
+  async sesEvent(event: unknown): Promise<string> {
+    if (!event || typeof event !== 'object') return 'ignored';
+    const notice = event as SesDeliveryEvent;
+    const type = notice.eventType ?? notice.notificationType;
+    const messageId = notice.mail?.messageId;
+    const addresses: string[] =
+      type === 'Bounce' && notice.bounce?.bounceType === 'Permanent'
+        ? (notice.bounce.bouncedRecipients ?? []).flatMap((recipient) => recipient.emailAddress ? [recipient.emailAddress] : [])
+        : type === 'Complaint'
+          ? (notice.complaint?.complainedRecipients ?? []).flatMap((recipient) => recipient.emailAddress ? [recipient.emailAddress] : [])
+          : [];
+    if (!addresses.length) return 'ignored';
+
+    const deliveryType = type === 'Bounce' ? 'bounce' : 'complaint';
+    for (const address of addresses) {
+      await this.onDeliveryEvent({ type: deliveryType, address, messageId, provider: 'ses' });
+    }
+    return deliveryType;
   }
 
   /** A bounce or complaint from any provider. Both stop all future mail to the address and feed the ramp's throttle. */

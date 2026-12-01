@@ -9,7 +9,7 @@ Creators ------> [Consent + settings] -> creator_agent_settings
                          |
                  [Draft generator]  -> LLM wrapper -> validateDraft -> composeEmail
                          |
-                 [Review gate]      -> first N emails need human approval
+                 [Safety gate]      -> passing drafts auto-approve; failed checks are held
                          |
                  [Sender]           -> ramp.js cap -> providers.js allocation -> email providers
                          |
@@ -59,6 +59,6 @@ Creators ------> [Consent + settings] -> creator_agent_settings
 | Spam placement | Ramp, caps, brand-centric emails, cooldown, verified addresses |
 | Brands ignored after lock | CloutLabs replies and offers alternatives |
 | Creator trust | Upfront disclosure, free pause/delete, honest dashboard |
-| Hallucinated claims | Facts whitelist, validator, human review of first 50 |
+| Hallucinated claims | Facts whitelist, validator, hold drafts that fail safety checks |
 | Provider suspension | Check cold-email rules, watch complaint rate, fallback provider |
 | Data protection | Consent log, suppression list, minimal data, legal review |

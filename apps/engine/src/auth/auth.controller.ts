@@ -1,15 +1,14 @@
 import { Body, Controller, Delete, Headers, HttpCode, Ip, Post } from '@nestjs/common';
 import { z } from 'zod';
+import { isEmail } from '../common/email';
 import { ZodPipe } from '../common/zod';
 import { Actor, Auth, CurrentActor, Public } from './actor';
 import { AuthService } from './auth.service';
 
-const SendCode = z.object({
-  target: z.string().min(3).max(254),
-  channel: z.enum(['email', 'sms']).optional(),
-});
+const EmailTarget = z.string().max(254).refine((value) => isEmail(value.trim()), 'Enter a valid email address');
+const SendCode = z.object({ target: EmailTarget });
 const SignIn = z.object({
-  target: z.string().min(3).max(254),
+  target: EmailTarget,
   code: z.string().regex(/^[0-9]{6}$/, 'Enter the 6-digit code'),
 });
 const Refresh = z.object({ refresh_token: z.string().min(20) });

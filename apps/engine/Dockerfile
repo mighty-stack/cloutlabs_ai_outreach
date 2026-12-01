@@ -1,4 +1,4 @@
-# i-jobs engine image: one image, two commands (API and worker).
+# CloutLabs Outreach Engine image: one image, two commands (API and worker).
 # Build from the repository root so the database migrations come along:
 #   docker build -f apps/engine/Dockerfile -t ijobs-engine .
 # Multi-arch: works on Oracle's ARM (linux/arm64) and on x86 laptops.

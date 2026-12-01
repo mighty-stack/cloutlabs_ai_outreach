@@ -55,7 +55,8 @@ export const BrandsInput = z.object({
     website: z.url().max(300).nullable().optional(),
     budget_max: z.number().min(0).nullable().optional(),
     source: z.string().trim().max(40).optional(),
-    contacts: z.array(z.object({ email: z.email().max(254), source_url: z.url().max(500).optional() }).strict()).min(1).max(5),
+    contacts: z.array(z.object({ email: z.email().max(254), source_url: z.url().max(500).optional() }).strict()).max(5).default([]),
+    contact_forms: z.array(z.object({ url: z.url().max(500), source_url: z.url().max(500).optional() }).strict()).max(5).default([]),
   }).strict()).min(1).max(500),
 }).strict();
 

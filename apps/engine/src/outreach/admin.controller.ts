@@ -6,7 +6,9 @@ import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
 import { Db } from '../db/db.service';
 import { OutreachBrands } from './brands.service';
+import { OutreachDiscovery } from './discovery.service';
 import { OutreachEvents } from './events.service';
+import { OutreachForms } from './forms.service';
 import { agentState, interactionTier } from './core';
 import { OutreachLimits } from './limits.service';
 import { BrandsInput } from './outreach.controller';
@@ -16,13 +18,20 @@ const QueueQuery = z.object({ status: z.enum(['needs_review', 'held', 'failed', 
 const ApproveInput = z.object({ subject: z.string().trim().min(3).max(120).optional(), body: z.string().trim().min(20).max(4000).optional() }).strict();
 const SettingsInput = z.object({ kill_switch: z.boolean().optional(), manual_review_first_n: z.number().int().min(0).max(100000).optional() }).strict();
 const RepliesQuery = z.object({ label: z.enum(['interested', 'not_now', 'question', 'unsubscribe', 'out_of_office', 'other']).default('other') }).strict();
+const DiscoveryInput = z.object({ query: z.string().trim().min(3).max(160), limit: z.number().int().min(1).max(50).default(20) }).strict();
+const FormStatusQuery = z.object({ status: z.enum(['needs_review', 'approved', 'needs_staff', 'submitted', 'blocked']).default('needs_review') }).strict();
+const FormApprovalInput = z.object({ permission_confirmed: z.literal(true) }).strict();
+const FormSubmissionInput = z.object({
+  creator_external_ids: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+  message: z.string().trim().min(20).max(2000),
+}).strict();
 
 const STAFF = ['admin', 'moderator'];
 
 /**
  * Staff tools for the outreach agent: the review queue (the first emails are read by a person),
  * the kill switch, replies the AI could not sort, and today's numbers. Staff sign in on the
- * CloutLabs site (set IJOBS_SITE_SLUG=cloutlabs), and everything is limited to that site.
+ * CloutLabs site (set OUTREACH_SITE_SLUG=cloutlabs), and everything is limited to that site.
  */
 @Controller('admin/outreach')
 export class OutreachAdminController {
@@ -31,6 +40,8 @@ export class OutreachAdminController {
     private readonly limits: OutreachLimits,
     private readonly events: OutreachEvents,
     private readonly brands: OutreachBrands,
+    private readonly discovery: OutreachDiscovery,
+    private readonly forms: OutreachForms,
   ) {}
 
   @Auth('staff') @Get('queue')
@@ -112,6 +123,48 @@ export class OutreachAdminController {
     const out = await this.brands.import(a.siteId!, body.brands);
     await this.events.audit(a.siteId!, `staff:${a.userId}`, 'brands_imported', { brands: body.brands.length, ...out });
     return out;
+  }
+
+  @Auth('staff') @Get('discovery')
+  async discoveryRuns(@CurrentActor() a: Actor) {
+    requireRole(a, STAFF);
+    return this.discovery.recent(a.siteId!);
+  }
+
+  @Auth('staff') @Post('discovery') @HttpCode(202)
+  async startDiscovery(@CurrentActor() a: Actor, @Body(new ZodPipe(DiscoveryInput)) body: z.infer<typeof DiscoveryInput>) {
+    requireRole(a, ['admin']);
+    const run = await this.discovery.start(a.siteId!, body.query, body.limit, `staff:${a.userId}`);
+    await this.events.audit(a.siteId!, `staff:${a.userId}`, 'discovery_started', { run_id: run.id, query: body.query, limit: body.limit });
+    return run;
+  }
+
+  @Auth('staff') @Get('forms')
+  async formTargets(@CurrentActor() a: Actor, @Query(new ZodPipe(FormStatusQuery)) query: z.infer<typeof FormStatusQuery>) {
+    requireRole(a, STAFF);
+    return this.forms.list(a.siteId!, query.status);
+  }
+
+  @Auth('staff') @Get('form-replies')
+  async formReplies(@CurrentActor() a: Actor) {
+    requireRole(a, STAFF);
+    return this.forms.listReplies(a.siteId!);
+  }
+
+  @Auth('staff') @Post('forms/:id/approve') @HttpCode(200)
+  async approveForm(@CurrentActor() a: Actor, @Param('id', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(FormApprovalInput)) body: z.infer<typeof FormApprovalInput>) {
+    requireRole(a, ['admin']);
+    const result = await this.forms.approve(a.siteId!, id, `staff:${a.userId}`, body.permission_confirmed);
+    await this.events.audit(a.siteId!, `staff:${a.userId}`, 'contact_form_permission_confirmed', { form_target_id: id });
+    return result;
+  }
+
+  @Auth('staff') @Post('forms/:id/submit') @HttpCode(200)
+  async submitForm(@CurrentActor() a: Actor, @Param('id', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(FormSubmissionInput)) body: z.infer<typeof FormSubmissionInput>) {
+    requireRole(a, ['admin']);
+    const result = await this.forms.submit(a.siteId!, id, `staff:${a.userId}`, body.creator_external_ids, body.message);
+    await this.events.audit(a.siteId!, `staff:${a.userId}`, 'contact_form_submitted', { form_target_id: id, status: result.status, creators: body.creator_external_ids.length });
+    return result;
   }
 
   @Auth('staff') @Get('settings')
