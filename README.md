@@ -28,6 +28,11 @@ See `docs/LOCAL_DEV.md`.
 From the repository root, `npm start` starts the API and `npm run start:worker` starts the background worker.
 Build first with `npm run build`; configure PostgreSQL and Redis for both processes and run migrations before starting them.
 
+For Render, set the **Build Command** to `npm run build:render`. It installs the locked workspace
+dependencies including the TypeScript compiler and type definitions needed to build, even when
+Render sets `NODE_ENV=production`. Use `npm start` for the API service and `npm run start:worker`
+for the worker service.
+
 There is no standalone creator-facing website in this repository; creators use the CloutLabs app through `klout-server`.
 The optional staff console is served by the engine API at `/v1/console/`.
 
